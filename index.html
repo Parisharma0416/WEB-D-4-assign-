@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secure Connect</title>
+<style>
+  :root {
+    --bg:#f3f4f8; --surface:#fff; --surface2:#f0f1f6; --text:#1b1d2a; --muted:#6b7085;
+    --border:#e3e5ee; --primary:#5b5bf0; --primary2:#8b5cf6; --danger:#e5484d; --ok:#22c55e;
+    --bubble-me:linear-gradient(135deg,#5b5bf0,#8b5cf6); --bubble-other:#eef0f7; --shadow:0 8px 30px rgba(30,30,70,.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f1117; --surface:#181b25; --surface2:#20242f; --text:#e8eaf2; --muted:#8c91a8;
+      --border:#2a2f3d; --bubble-other:#242836; --shadow:0 8px 30px rgba(0,0,0,.4); }
+  }
+  * { box-sizing:border-box; margin:0; }
+  body { font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); height:100vh; }
+  button,input { font:inherit; color:inherit; }
+  input { background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:11px 14px; width:100%; outline:none; transition:.15s; }
+  input:focus { border-color:var(--primary); box-shadow:0 0 0 3px rgba(91,91,240,.18); }
+  .btn { border:none; border-radius:10px; padding:11px 18px; cursor:pointer; font-weight:600; background:var(--bubble-me); color:#fff; transition:.15s; }
+  .btn:hover { filter:brightness(1.08); transform:translateY(-1px); }
+  .btn.ghost { background:var(--surface2); color:var(--text); }
+  .btn.sm { padding:6px 12px; font-size:.8rem; border-radius:8px; }
+  .btn.danger { background:transparent; color:var(--danger); border:1px solid var(--border); }
+  .hidden { display:none !important; }
+
+  /* Auth */
+  #auth { min-height:100vh; display:grid; place-items:center; padding:20px;
+    background:radial-gradient(circle at 20% 10%,rgba(91,91,240,.25),transparent 45%),radial-gradient(circle at 85% 90%,rgba(139,92,246,.22),transparent 45%),var(--bg); }
+  .auth-card { width:100%; max-width:400px; background:var(--surface); border-radius:20px; padding:32px; box-shadow:var(--shadow); border:1px solid var(--border); }
+  .logo { width:52px; height:52px; border-radius:15px; background:var(--bubble-me); display:grid; place-items:center; font-size:26px; margin-bottom:14px; }
+  .auth-card h1 { font-size:1.5rem; } .auth-card p.sub { color:var(--muted); margin:4px 0 22px; font-size:.92rem; }
+  .tabs { display:flex; background:var(--surface2); padding:4px; border-radius:12px; margin-bottom:18px; }
+  .tabs button { flex:1; border:none; background:none; padding:9px; border-radius:9px; cursor:pointer; color:var(--muted); font-weight:600; }
+  .tabs button.active { background:var(--surface); color:var(--text); box-shadow:0 1px 4px rgba(0,0,0,.12); }
+  .field { margin-bottom:12px; } .field label { display:block; font-size:.78rem; color:var(--muted); margin-bottom:5px; font-weight:600; }
+  .auth-card .btn { width:100%; margin-top:6px; }
+
+  /* App shell */
+  #app { height:100vh; display:grid; grid-template-columns:270px 1fr; }
+  aside { background:var(--surface); border-right:1px solid var(--border); padding:18px; display:flex; flex-direction:column; gap:18px; overflow-y:auto; }
+  .me { display:flex; align-items:center; gap:12px; }
+  .avatar { width:40px; height:40px; border-radius:50%; display:grid; place-items:center; color:#fff; font-weight:700; flex-shrink:0; font-size:.95rem; }
+  .avatar.sm { width:30px; height:30px; font-size:.78rem; }
+  .me b { display:block; } .badge { font-size:.7rem; padding:2px 8px; border-radius:20px; background:var(--surface2); color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  .badge.admin { background:rgba(139,92,246,.15); color:var(--primary2); }
+  h3 { font-size:.72rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin-bottom:8px; }
+  .room { display:flex; align-items:center; gap:8px; width:100%; text-align:left; border:none; background:none; padding:9px 12px; border-radius:10px; cursor:pointer; color:var(--text); }
+  .room:hover { background:var(--surface2); } .room.active { background:rgba(91,91,240,.14); color:var(--primary); font-weight:600; }
+  .room-add { display:flex; gap:6px; margin-top:6px; } .room-add input { padding:8px 10px; font-size:.85rem; }
+  .user { display:flex; align-items:center; gap:10px; padding:5px 0; font-size:.9rem; }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--ok); margin-left:auto; }
+  .spacer { flex:1; }
+
+  main { display:flex; flex-direction:column; min-width:0; height:100vh; }
+  .topbar { display:flex; align-items:center; justify-content:space-between; padding:14px 22px; background:var(--surface); border-bottom:1px solid var(--border); gap:12px; }
+  .topbar .tabs { margin:0; } .topbar .tabs button { padding:8px 18px; }
+  .view { flex:1; min-height:0; display:flex; flex-direction:column; }
+
+  /* Chat */
+  .chat-head { padding:12px 22px; font-weight:700; border-bottom:1px solid var(--border); background:var(--surface); display:flex; justify-content:space-between; }
+  .chat-head span { color:var(--muted); font-weight:400; font-size:.85rem; }
+  #messages { flex:1; overflow-y:auto; padding:20px 22px; display:flex; flex-direction:column; gap:10px; }
+  .row-msg { display:flex; gap:10px; max-width:75%; } .row-msg.me { align-self:flex-end; flex-direction:row-reverse; }
+  .bubble { padding:10px 14px; border-radius:16px; background:var(--bubble-other); line-height:1.4; word-break:break-word; }
+  .me .bubble { background:var(--bubble-me); color:#fff; border-bottom-right-radius:4px; }
+  .row-msg:not(.me) .bubble { border-bottom-left-radius:4px; }
+  .meta { font-size:.72rem; color:var(--muted); margin-bottom:3px; } .me .meta { text-align:right; }
+  .sys { align-self:center; font-size:.78rem; color:var(--muted); background:var(--surface2); padding:4px 12px; border-radius:20px; }
+  #typing { height:22px; padding:0 22px; font-size:.8rem; color:var(--muted); font-style:italic; }
+  .composer { display:flex; gap:10px; padding:14px 22px 20px; background:var(--surface); border-top:1px solid var(--border); }
+
+  /* Notes + admin */
+  .panel { padding:22px; overflow-y:auto; flex:1; } .panel-inner { max-width:760px; margin:0 auto; }
+  .note-form { display:grid; gap:10px; background:var(--surface); padding:16px; border-radius:14px; border:1px solid var(--border); margin-bottom:18px; }
+  .note-form .r { display:flex; gap:10px; }
+  .notes { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:14px; }
+  .note { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:8px; border-top:4px solid var(--primary); }
+  .note h4 { font-size:1rem; } .note p { color:var(--muted); font-size:.9rem; flex:1; white-space:pre-wrap; word-break:break-word; }
+  .note .acts { display:flex; gap:6px; } .empty { text-align:center; color:var(--muted); padding:40px 0; }
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:18px; }
+  .stat { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px; } .stat b { font-size:1.8rem; display:block; } .stat span { color:var(--muted); font-size:.8rem; }
+  table { width:100%; border-collapse:collapse; background:var(--surface); border-radius:14px; overflow:hidden; border:1px solid var(--border); }
+  th,td { text-align:left; padding:11px 14px; font-size:.88rem; border-bottom:1px solid var(--border); } th { color:var(--muted); font-size:.74rem; text-transform:uppercase; }
+
+  #toasts { position:fixed; top:16px; right:16px; display:grid; gap:8px; z-index:99; }
+  .toast { background:var(--surface); border:1px solid var(--border); border-left:4px solid var(--primary); padding:11px 16px; border-radius:10px; box-shadow:var(--shadow); font-size:.9rem; animation:in .2s; }
+  .toast.err { border-left-color:var(--danger); } .toast.ok { border-left-color:var(--ok); }
+  @keyframes in { from { opacity:0; transform:translateX(20px); } }
+
+  @media (max-width:760px) {
+    #app { grid-template-columns:1fr; grid-template-rows:auto 1fr; } aside { flex-direction:row; flex-wrap:wrap; max-height:150px; padding:12px; gap:12px; }
+    main { height:auto; min-height:0; } .row-msg { max-width:90%; } .stats { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div id="toasts"></div>
+
+<section id="auth">
+  <div class="auth-card">
+    <div class="logo">🔐</div>
+    <h1>Secure Connect</h1>
+    <p class="sub">Sign in to chat in real time and manage your notes.</p>
+    <div class="tabs">
+      <button id="tabLogin" class="active">Log in</button>
+      <button id="tabSignup">Sign up</button>
+    </div>
+    <div class="field hidden" id="fUser"><label>Username</label><input id="username" placeholder="riya" autocomplete="username"></div>
+    <div class="field"><label>Email</label><input id="email" type="email" placeholder="you@example.com" autocomplete="email"></div>
+    <div class="field"><label>Password</label><input id="password" type="password" placeholder="At least 8 characters" autocomplete="current-password"></div>
+    <button class="btn" id="authBtn">Log in</button>
+  </div>
+</section>
+
+<div id="app" class="hidden">
+  <aside>
+    <div class="me">
+      <div class="avatar" id="meAvatar"></div>
+      <div><b id="meName"></b><span class="badge" id="meRole"></span></div>
+    </div>
+    <div>
+      <h3>Rooms</h3>
+      <div id="rooms"></div>
+      <div class="room-add"><input id="newRoom" placeholder="New room…"><button class="btn sm" id="addRoomBtn">Join</button></div>
+    </div>
+    <div>
+      <h3>Online</h3>
+      <div id="online"></div>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn danger" id="logoutBtn">Log out</button>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <div class="tabs" id="mainTabs">
+        <button data-view="chat" class="active">💬 Chat</button>
+        <button data-view="notes">📝 Notes</button>
+        <button data-view="admin" id="adminTab" class="hidden">🛡️ Admin</button>
+      </div>
+    </div>
+
+    <div class="view" id="v-chat">
+      <div class="chat-head"><div># <span id="roomTitle" style="color:var(--text);font-size:1rem;font-weight:700">general</span></div><span id="connState">connecting…</span></div>
+      <div id="messages"></div>
+      <div id="typing"></div>
+      <div class="composer"><input id="chatInput" placeholder="Write a message…" autocomplete="off"><button class="btn" id="sendBtn">Send</button></div>
+    </div>
+
+    <div class="view hidden" id="v-notes"><div class="panel"><div class="panel-inner">
+      <div class="note-form">
+        <input id="noteTitle" placeholder="Note title">
+        <div class="r"><input id="noteContent" placeholder="Write something…"><button class="btn" id="addNoteBtn">Add note</button></div>
+      </div>
+      <div class="notes" id="notes"></div>
+    </div></div></div>
+
+    <div class="view hidden" id="v-admin"><div class="panel"><div class="panel-inner">
+      <div class="stats" id="stats"></div>
+      <table><thead><tr><th>User</th><th>Email</th><th>Role</th><th>Joined</th></tr></thead><tbody id="users"></tbody></table>
+    </div></div></div>
+  </main>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const colors = ['#5b5bf0','#e5484d','#0ea5e9','#f59e0b','#10b981','#ec4899','#8b5cf6','#14b8a6'];
+const colorOf = (n) => colors[[...String(n)].reduce((a, c) => a + c.charCodeAt(0), 0) % colors.length];
+const avatar = (n, cls = '') => `<div class="avatar ${cls}" style="background:${colorOf(n)}">${esc(String(n)[0] || '?').toUpperCase()}</div>`;
+const time = (iso) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+let token = null, user = null, socket = null, room = 'general', typingTimer = null, mode = 'login';
+const ROOMS = ['general', 'random', 'study'];
+
+function toast(msg, type = '') {
+  const t = document.createElement('div');
+  t.className = 'toast ' + type; t.textContent = msg;
+  $('toasts').appendChild(t); setTimeout(() => t.remove(), 3500);
+}
+
+async function api(path, method = 'GET', body) {
+  const res = await fetch(path, {
+    method, body: body ? JSON.stringify(body) : undefined,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Request failed');
+  return data;
+}
+
+/* ---------- Auth ---------- */
+function setMode(m) {
+  mode = m;
+  $('tabLogin').classList.toggle('active', m === 'login');
+  $('tabSignup').classList.toggle('active', m === 'signup');
+  $('fUser').classList.toggle('hidden', m === 'login');
+  $('authBtn').textContent = m === 'login' ? 'Log in' : 'Create account';
+}
+$('tabLogin').onclick = () => setMode('login');
+$('tabSignup').onclick = () => setMode('signup');
+
+async function submitAuth() {
+  try {
+    if (mode === 'signup') {
+      await api('/api/auth/signup', 'POST', { username: $('username').value.trim(), email: $('email').value.trim(), password: $('password').value });
+      toast('Account created. Logging you in…', 'ok');
+    }
+    const data = await api('/api/auth/login', 'POST', { email: $('email').value.trim(), password: $('password').value });
+    token = data.token; user = data.user;
+    try { sessionStorage.setItem('sc_token', token); } catch (e) {}
+    enterApp();
+  } catch (e) { toast(e.message, 'err'); }
+}
+$('authBtn').onclick = submitAuth;
+$('password').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitAuth(); });
+
+function enterApp() {
+  $('auth').classList.add('hidden'); $('app').classList.remove('hidden');
+  $('meAvatar').outerHTML = avatar(user.username).replace('class="avatar', 'id="meAvatar" class="avatar');
+  $('meName').textContent = user.username;
+  $('meRole').textContent = user.role; $('meRole').className = 'badge ' + user.role;
+  $('adminTab').classList.toggle('hidden', user.role !== 'admin');
+  renderRooms(); connectSocket(); loadNotes(); showView('chat');
+  toast(`Welcome, ${user.username}!`, 'ok');
+}
+
+function logout() {
+  token = user = null;
+  try { sessionStorage.removeItem('sc_token'); } catch (e) {}
+  if (socket) socket.disconnect();
+  $('messages').innerHTML = ''; $('password').value = '';
+  $('app').classList.add('hidden'); $('auth').classList.remove('hidden');
+}
+$('logoutBtn').onclick = logout;
+
+/* ---------- Views ---------- */
+function showView(v) {
+  ['chat', 'notes', 'admin'].forEach((n) => $('v-' + n).classList.toggle('hidden', n !== v));
+  document.querySelectorAll('#mainTabs button').forEach((b) => b.classList.toggle('active', b.dataset.view === v));
+  if (v === 'notes') loadNotes();
+  if (v === 'admin') loadAdmin();
+}
+$('mainTabs').onclick = (e) => { if (e.target.dataset.view) showView(e.target.dataset.view); };
+
+/* ---------- Chat ---------- */
+function renderRooms() {
+  const all = [...new Set([...ROOMS, room])];
+  $('rooms').innerHTML = all.map((r) => `<button class="room ${r === room ? 'active' : ''}" data-room="${esc(r)}"># ${esc(r)}</button>`).join('');
+  $('roomTitle').textContent = room;
+}
+$('rooms').onclick = (e) => { const r = e.target.closest('.room'); if (r) joinRoom(r.dataset.room); };
+function joinRoom(r) { r = r.trim(); if (!r || !socket) return; socket.emit('join_room', r); }
+$('addRoomBtn').onclick = () => { joinRoom($('newRoom').value); $('newRoom').value = ''; };
+$('newRoom').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('addRoomBtn').click(); });
+
+function addEl(html, cls) {
+  const div = document.createElement('div');
+  div.className = cls; div.innerHTML = html;
+  $('messages').appendChild(div); $('messages').scrollTop = $('messages').scrollHeight;
+}
+function addMsg(m) {
+  const mine = m.userId === user.id;
+  addEl(`${avatar(m.username, 'sm')}<div><div class="meta">${mine ? '' : esc(m.username) + ' · '}${time(m.createdAt)}</div><div class="bubble">${esc(m.text)}</div></div>`, 'row-msg' + (mine ? ' me' : ''));
+}
+const addSys = (t) => addEl(esc(t), 'sys');
+
+function connectSocket() {
+  socket = io({ auth: { token } });
+  socket.on('connect', () => ($('connState').textContent = '● connected'));
+  socket.on('disconnect', () => ($('connState').textContent = '○ disconnected'));
+  socket.on('connect_error', (err) => { toast('Socket: ' + err.message, 'err'); if (/token/i.test(err.message)) logout(); });
+  socket.on('history', (list) => { $('messages').innerHTML = ''; list.forEach(addMsg); });
+  socket.on('chat_message', addMsg);
+  socket.on('system', addSys);
+  socket.on('joined_room', (r) => { room = r; renderRooms(); $('typing').textContent = ''; });
+  socket.on('typing', ({ username, isTyping }) => ($('typing').textContent = isTyping ? `${username} is typing…` : ''));
+  socket.on('online_users', (list) => {
+    $('online').innerHTML = list.map((n) => `<div class="user">${avatar(n, 'sm')}${esc(n)}<span class="dot"></span></div>`).join('');
+  });
+}
+function send() {
+  const text = $('chatInput').value.trim();
+  if (!text || !socket) return;
+  socket.emit('chat_message', text); socket.emit('typing', false); $('chatInput').value = '';
+}
+$('sendBtn').onclick = send;
+$('chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
+$('chatInput').addEventListener('input', () => {
+  if (!socket) return;
+  socket.emit('typing', true); clearTimeout(typingTimer);
+  typingTimer = setTimeout(() => socket.emit('typing', false), 1200);
+});
+
+/* ---------- Notes ---------- */
+const noteColors = ['#5b5bf0', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6'];
+async function loadNotes() {
+  try {
+    const { notes } = await api('/api/notes');
+    $('notes').innerHTML = notes.length
+      ? notes.map((n, i) => `<div class="note" style="border-top-color:${noteColors[i % noteColors.length]}">
+          <h4>${esc(n.title)}</h4><p>${esc(n.content)}</p>
+          <div class="acts"><button class="btn ghost sm" data-edit="${n.id}">Edit</button><button class="btn danger sm" data-del="${n.id}">Delete</button></div></div>`).join('')
+      : '<div class="empty" style="grid-column:1/-1">No notes yet. Add your first one above ✨</div>';
+    window._notes = notes;
+  } catch (e) { toast(e.message, 'err'); }
+}
+$('addNoteBtn').onclick = async () => {
+  try {
+    await api('/api/notes', 'POST', { title: $('noteTitle').value.trim(), content: $('noteContent').value.trim() });
+    $('noteTitle').value = ''; $('noteContent').value = ''; toast('Note added', 'ok'); loadNotes();
+  } catch (e) { toast(e.message, 'err'); }
+};
+$('notes').onclick = async (e) => {
+  try {
+    if (e.target.dataset.del) { await api('/api/notes/' + e.target.dataset.del, 'DELETE'); toast('Note deleted', 'ok'); loadNotes(); }
+    if (e.target.dataset.edit) {
+      const n = window._notes.find((x) => x.id === e.target.dataset.edit);
+      const content = prompt('Edit note', n.content);
+      if (content && content.trim()) { await api('/api/notes/' + n.id, 'PUT', { content: content.trim() }); toast('Note updated', 'ok'); loadNotes(); }
+    }
+  } catch (err) { toast(err.message, 'err'); }
+};
+
+/* ---------- Admin (RBAC demo) ---------- */
+async function loadAdmin() {
+  try {
+    const [s, u] = await Promise.all([api('/api/admin/stats'), api('/api/admin/users')]);
+    $('stats').innerHTML = [['Users', s.users], ['Notes', s.notes], ['Messages', s.messages]]
+      .map(([l, v]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
+    $('users').innerHTML = u.users.map((x) => `<tr><td>${esc(x.username)}</td><td>${esc(x.email)}</td><td><span class="badge ${x.role}">${x.role}</span></td><td>${new Date(x.createdAt).toLocaleDateString()}</td></tr>`).join('');
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+/* ---------- Restore session on refresh ---------- */
+(async () => {
+  try {
+    const saved = sessionStorage.getItem('sc_token');
+    if (!saved) return;
+    token = saved;
+    user = (await api('/api/auth/me')).user;
+    enterApp();
+  } catch (e) { token = null; }
+})();
+</script>
+</body>
+</html>
